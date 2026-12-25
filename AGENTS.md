@@ -3,7 +3,15 @@
 
 
 
+
+
+
+
 ## Project and decision ownership
+
+
+
+
 
 
 
@@ -17,7 +25,15 @@
 
 
 
+
+
+
+
 ## Model policy
+
+
+
+
 
 
 
@@ -29,7 +45,15 @@
 
 
 
+
+
+
+
 ## Repository map
+
+
+
+
 
 
 
@@ -45,7 +69,15 @@
 
 
 
+
+
+
+
 ## Working rules
+
+
+
+
 
 
 
@@ -55,13 +87,16 @@
 - Cybersecurity reviews tool scopes, secrets exposure, production risk, and sensitive PRs. Treat its severity/findings as a release gate: stop on critical/high findings, and resolve or obtain a documented owner decision on lower findings before merge/deploy.
 - The PR reviewer can approve and merge only if the host exposes those write operations, the change passes the review checklist, cybersecurity has cleared any security-sensitive changes, required checks and branch protections pass, and the release is authorized. Never approve a change you authored or bypass protections.
 - For an explicitly designated solo-maintainer repository, the owner may merge their own PR only when a separate PR-reviewer session (not the implementation session) records an explicit pass, reviewer identity, timestamp, findings, and the exact latest head SHA. Any new commit invalidates that review. Cybersecurity clearance for security-sensitive changes must be recorded separately against the same SHA; critical/high findings block release and cannot be waived through this exception. All task-required checks, configured branch-protection checks, and applicable deployment gates must pass; when automated checks are absent, record that and require relevant local verification before merge. Conversations must be resolved, and the owner must record release authorization. The repository owner must maintain the solo designation explicitly; do not infer it from contributor count. GitHub branch protection must be configured to permit this workflow normally (including zero required human approvals when no independent human is available), without bypassing protections. Agents must never submit approval for changes they authored.
-- The deployment agent may use only an approved deployment workflow. It must not deploy through ad hoc shell/SSH. Require PM release authorization, cybersecurity clearance for the release's risk, and passing repository/environment gates.
-- The post-shipment reviewer performs read-only verification from approved observability or public health sources, records evidence, and reports rollback/escalation recommendations. It does not change production.
-- Prefer the smallest complete change. Keep docs aligned with implementation and link to one canonical guide instead of duplicating setup steps.
-- Run only relevant checks when asked or required by the task; report commands actually run and results.
-- For dependencies, inspect the relevant lockfile and Python requirement files before proposing version changes. Avoid unpinned or broad upgrades without evidence.
 
+- Product scope, priorities, acceptance criteria, docs structure: `product-manager`.
+- Frontend UI, Next.js, React, TypeScript: `frontend-engineer`.
+- Django APIs, Channels, Celery, backend Python: `backend-engineer`.
+- Changes spanning UI/API/contracts or end-to-end flows: `integration-engineer`.
+- Threat modeling, auth/secrets/dependency risk review, and permission/safety classification: `cybersecurity-reviewer` (read-only by default).
+- Google Drive/OAuth/API integration: `google-integrations`.
+- Python packaging, pip/requirements issues: `python-dependencies`.
+- Approved release orchestration: `deployment-agent`.
+- Pull request review, approval, and eligible merge: `pr-reviewer`.
+- Read-only post-deployment verification: `post-shipment-reviewer`.
 
-
-
-## Specialist routing
+Specialists provide findings and bounded implementation results to the product manager. The product manager coordinates cross-cutting work and records unresolved decisions in the final summary.
