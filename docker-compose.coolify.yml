@@ -1,0 +1,165 @@
+# Isolated Coolify deployment for a home-lab environment.
+# Configure the required values in Coolify's resource environment before deploying.
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in Coolify}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in Coolify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}
+    volumes:
+      - watchparty_db:/var/lib/postgresql/data
+    networks:
+      - watchparty
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:7.2-alpine
+    # Preserve Celery broker keys under memory pressure; Valkey rejects writes
+    # at the limit instead of evicting queued jobs.
+    command: valkey-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes:
+      - watchparty_valkey:/data
+    networks:
+      - watchparty
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment: &backend_environment
+      DJANGO_SETTINGS_MODULE: config.settings.coolify
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in Coolify}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in Coolify}
+      DB_NAME: ${POSTGRES_DB:?Set POSTGRES_DB in Coolify}
+      DB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in Coolify}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in Coolify}
+      DB_HOST: db
+      DB_PORT: "5432"
+      REDIS_URL: redis://valkey:6379/0
+      CELERY_BROKER_URL: redis://valkey:6379/2
+      CELERY_RESULT_BACKEND: redis://valkey:6379/3
+      CHANNEL_LAYERS_CONFIG_HOSTS: redis://valkey:6379/4
+      ENABLE_AWS_SECRETS_MANAGER: "false"
+      USE_S3: "false"
+      ALLOWED_HOSTS: ${WATCH_PARTY_API_HOST:?Set WATCH_PARTY_API_HOST in Coolify}
+      CORS_ALLOWED_ORIGINS: ${WATCH_PARTY_FRONTEND_URL:?Set WATCH_PARTY_FRONTEND_URL in Coolify}
+      CSRF_TRUSTED_ORIGINS: ${WATCH_PARTY_FRONTEND_URL:?Set WATCH_PARTY_FRONTEND_URL in Coolify}
+      FRONTEND_URL: ${WATCH_PARTY_FRONTEND_URL:?Set WATCH_PARTY_FRONTEND_URL in Coolify}
+      SECURE_SSL_REDIRECT: "true"
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.resend.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-resend}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Watch Party <noreply@localhost>}
+    command: >-
+      sh -c "python manage.py collectstatic --noinput &&
+      python manage.py migrate --noinput &&
+      gunicorn --bind 0.0.0.0:8000 --workers 3 --timeout 60 config.wsgi:application"
+    volumes:
+      - watchparty_static:/app/staticfiles
+      - watchparty_media:/app/mediafiles
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks:
+      - watchparty
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          test "$$(curl --silent --show-error --output /dev/null --write-out '%{http_code}'
+          --header 'Host: ${WATCH_PARTY_API_HOST:?Set WATCH_PARTY_API_HOST in Coolify}'
+          --header 'X-Forwarded-Proto: https' http://127.0.0.1:8000/health/)" = 200
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+
+  celery-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: celery -A config worker --loglevel=info --concurrency=2
+    environment: *backend_environment
+    volumes:
+      - watchparty_media:/app/mediafiles
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - watchparty
+    restart: unless-stopped
+
+  celery-beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: celery -A config beat --loglevel=info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    environment: *backend_environment
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - watchparty
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        NEXT_PUBLIC_API_URL: ${WATCH_PARTY_API_URL:?Set WATCH_PARTY_API_URL in Coolify}
+        NEXT_PUBLIC_WS_URL: ${WATCH_PARTY_WS_URL:?Set WATCH_PARTY_WS_URL in Coolify}
+        NEXT_PUBLIC_ENABLE_GOOGLE_DRIVE: ${NEXT_PUBLIC_ENABLE_GOOGLE_DRIVE:-false}
+        NEXT_PUBLIC_ENABLE_DISCORD: ${NEXT_PUBLIC_ENABLE_DISCORD:-false}
+        NEXT_PUBLIC_ENABLE_ANALYTICS: ${NEXT_PUBLIC_ENABLE_ANALYTICS:-false}
+    environment:
+      BACKEND_URL: http://backend:8000
+      NEXT_PUBLIC_API_URL: ${WATCH_PARTY_API_URL:?Set WATCH_PARTY_API_URL in Coolify}
+      NEXT_PUBLIC_WS_URL: ${WATCH_PARTY_WS_URL:?Set WATCH_PARTY_WS_URL in Coolify}
+      NEXT_PUBLIC_APP_URL: ${WATCH_PARTY_FRONTEND_URL:?Set WATCH_PARTY_FRONTEND_URL in Coolify}
+      NEXT_PUBLIC_ENABLE_GOOGLE_DRIVE: ${NEXT_PUBLIC_ENABLE_GOOGLE_DRIVE:-false}
+      NEXT_PUBLIC_ENABLE_DISCORD: ${NEXT_PUBLIC_ENABLE_DISCORD:-false}
+      NEXT_PUBLIC_ENABLE_ANALYTICS: ${NEXT_PUBLIC_ENABLE_ANALYTICS:-false}
+    expose:
+      - "3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - watchparty
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  watchparty_db:
+  watchparty_valkey:
+  watchparty_static:
+  watchparty_media:
+
+networks:
+  watchparty:
+    driver: bridge
