@@ -8,7 +8,7 @@ This defines how repository agents participate in pull requests and releases. Pr
 2. **Implementation specialists** work in their areas and can read relevant repository issues and PRs.
 3. **Cybersecurity reviewer** reviews proposed permissions and security-sensitive diffs. It classifies findings and least-privilege needs. Critical/high findings block merge or release until resolved. Lower findings must be fixed or receive a documented repository-owner decision.
 4. **PR reviewer** independently reviews the complete diff, status checks, and cybersecurity results. It may approve and merge only when host tools expose the action, release is authorized, and all rules pass. It must not approve its own changes, dismiss blocking reviews, or bypass branch rules.
-5. **Deployment agent** may dispatch only the approved protected workflow after PM release authorization and security clearance. It does not deploy by SSH or ad hoc shell.
+5. **Deployment agent** may dispatch only the approved protected workflow after PM release authorization and security clearance. When the user explicitly requests Coolify, it may use the Coolify UI only with a reviewed isolated deployment config. It does not deploy by SSH or ad hoc shell.
 6. **Post-shipment reviewer** verifies the confirmed commit and deployment using approved read-only evidence and reports health, gaps, and rollback recommendation. It cannot mutate production.
 
 ## Least-privilege matrix

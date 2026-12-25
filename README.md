@@ -12,6 +12,7 @@ Watch Party is a full-stack synchronized video watching application. This monore
 | `.github/agents/` | Repository-specific custom agent profiles |
 | `.github/workflows/` | GitHub Actions workflows (currently no active workflow files) |
 | `docker-compose.dev.yml` | Local development service definitions |
+| `docker-compose.coolify.yml` | Isolated Coolify home-lab deployment stack |
 | `render.yaml` | Render service blueprint |
 
 ## Local development
@@ -60,7 +61,7 @@ Run commands from each package's directory and consult the package scripts/requi
 
 ## Deployment and operations
 
-The repository contains Render, Vercel, Docker Compose, and historical AWS/Lightsail deployment material. Confirm the actual active hosting configuration before deploying; the presence of a manifest or old guide does not prove that environment is live or current. The checked-in `.github/workflows/` currently has no active workflow files.
+The repository contains Render, Vercel, Docker Compose, Coolify home-lab, and historical AWS/Lightsail deployment material. `docker-compose.coolify.yml` defines an isolated production stack with private PostgreSQL/Valkey services and persistent volumes. Set all required values in Coolify, verify frontend/API domains and secrets, and use that compose file for the home-lab deployment. Do not use the AWS-oriented root production compose or the development compose in Coolify. The checked-in `.github/workflows/` currently has no active workflow files.
 
 Start with [the deployment overview](docs/DEPLOYMENT_VERCEL_RENDER.md), [documentation index](docs/README.md), and the relevant checked-in manifests. Production access, deployment, and secret changes must follow the repository owner's approved process.
 
