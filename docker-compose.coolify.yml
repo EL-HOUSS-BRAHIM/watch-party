@@ -20,7 +20,9 @@ services:
 
   valkey:
     image: valkey/valkey:7.2-alpine
-    command: valkey-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    # Preserve Celery broker keys under memory pressure; Valkey rejects writes
+    # at the limit instead of evicting queued jobs.
+    command: valkey-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
     volumes:
       - watchparty_valkey:/data
     networks:
