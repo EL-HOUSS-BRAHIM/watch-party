@@ -2,7 +2,7 @@
 # Configure the required values in Coolify's resource environment before deploying.
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:15.20-alpine3.25
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in Coolify}
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in Coolify}
@@ -19,7 +19,7 @@ services:
       retries: 10
 
   valkey:
-    image: valkey/valkey:7.2-alpine
+    image: valkey/valkey:7.2.17-alpine3.25
     # Preserve Celery broker keys under memory pressure; Valkey rejects writes
     # at the limit instead of evicting queued jobs.
     command: valkey-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction

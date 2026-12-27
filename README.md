@@ -11,6 +11,8 @@ Watch Party is a full-stack synchronized video watching application. This monore
 | `docs/` | Maintained project guides and historical notes |
 | `.github/agents/` | Repository-specific custom agent profiles |
 | `.github/workflows/` | GitHub Actions workflows (currently no active workflow files) |
+| `docker-compose.yaml` | Root default Compose entry point for Coolify; includes the home-lab stack |
+| `docker-compose.yml` | AWS-oriented production Compose stack; select explicitly when needed |
 | `docker-compose.dev.yml` | Local development service definitions |
 | `docker-compose.coolify.yml` | Isolated Coolify home-lab deployment stack |
 | `render.yaml` | Render service blueprint |
@@ -61,7 +63,7 @@ Run commands from each package's directory and consult the package scripts/requi
 
 ## Deployment and operations
 
-The repository contains Render, Vercel, Docker Compose, Coolify home-lab, and historical AWS/Lightsail deployment material. `docker-compose.coolify.yml` defines an isolated production stack with private PostgreSQL/Valkey services and persistent volumes. Set all required values in Coolify, verify frontend/API domains and secrets, and use that compose file for the home-lab deployment. Do not use the AWS-oriented root production compose or the development compose in Coolify. The checked-in `.github/workflows/` currently has no active workflow files.
+The repository contains Render, Vercel, Docker Compose, Coolify home-lab, and historical AWS/Lightsail deployment material. Coolify uses the root `docker-compose.yaml`, which includes `docker-compose.coolify.yml`; keep the home-lab services and their settings in that dedicated file. Set required values in Coolify and verify frontend/API domains, secrets, persistence, and health checks before deployment. Docker Compose commands without `-f` now select the Coolify wrapper. To use another stack, pass its file explicitly, for example `docker compose -f docker-compose.yml config` for the AWS-oriented stack or `docker compose -f docker-compose.dev.yml config` for development. The checked-in `.github/workflows/` currently has no active workflow files.
 
 Start with [the deployment overview](docs/DEPLOYMENT_VERCEL_RENDER.md), [documentation index](docs/README.md), and the relevant checked-in manifests. Production access, deployment, and secret changes must follow the repository owner's approved process.
 

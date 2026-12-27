@@ -1,0 +1,4 @@
+# Coolify uses this root-level default Compose file. Keep the home-lab stack
+# isolated in its dedicated file so it does not duplicate service definitions.
+include:
+  - ./docker-compose.coolify.yml
